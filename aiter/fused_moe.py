@@ -863,7 +863,7 @@ def get_2stage_cfgs(
         ksplit = 0
         kernelName1 = ""
         kernelName2 = ""
-        run_1stage = False
+        run_1stage = True  # PATCHED: force 1stage for ROCm cuda graph compat
         if (
             activation,
             q_type,
@@ -875,13 +875,13 @@ def get_2stage_cfgs(
         ) in fused_moe_1stage_dict[get_gfx()]:
             if q_type == QuantType.per_1x128:
                 # for fp8 blockscale, ck has better performance so disable assembly kernel
-                run_1stage = token > 32 and (inter_dim % 128 == 0)
+                run_1stage = True  # PATCHED: force 1stage for ROCm cuda graph compat
             elif q_type == QuantType.per_Token and q_dtype_w == dtypes.i8:
-                run_1stage = token > 32
+                run_1stage = True  # PATCHED: force 1stage for ROCm cuda graph compat
             elif q_type == QuantType.per_Token and q_dtype_w == dtypes.fp8:
-                run_1stage = token > 16 or inter_dim % 128 != 0
+                run_1stage = True  # PATCHED: force 1stage for ROCm cuda graph compat
             elif q_type != QuantType.per_1x32:
-                run_1stage = token < 256
+                run_1stage = True  # PATCHED: force 1stage for ROCm cuda graph compat
 
         block_m = (
             BLOCK_SIZE_M
@@ -910,7 +910,7 @@ def get_2stage_cfgs(
         ksplit = cfg["ksplit"]
         kernelName1 = cfg["kernelName1"]
         kernelName2 = cfg["kernelName2"]
-        run_1stage = cfg.get("run_1stage", False)
+        run_1stage = True  # PATCHED: force 1stage for ROCm cuda graph compat
 
     tag = f"({kernelName1=}, {kernelName2=})"
     logger.info(
