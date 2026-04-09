@@ -741,8 +741,14 @@ def get_2stage_cfgs(
 
     def get_cfg_2stages(tune_file):
         import pandas as pd
-
-        df = pd.read_csv(tune_file)
+        if int(os.environ.get("AITER_BYPASS_TUNE_CONFIG", "0")):
+            return None
+        if not os.path.isfile(tune_file) or os.path.getsize(tune_file) == 0:
+            return None
+        try:
+            df = pd.read_csv(tune_file)
+        except Exception:
+            return None
         if "_tag" in df.columns:
             df = df[df["_tag"].fillna("") == ""]
         df = df.set_index(_INDEX_COLS).to_dict("index")
