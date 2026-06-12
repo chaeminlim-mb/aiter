@@ -185,11 +185,12 @@ void mla_decode_stage1_asm_fwd(
     }
     else
     {
-        // The legacy QH16 m32x1_n16x1 kernel (gqa_ratio=32, decode qseqlen=1)
-        // writes directly to output via ptr_RP when kv_split==1.  Passing
-        // nullptr causes GPU memory faults on gfx950.  Other non-persistent
-        // kernels (v3, stage1) use split-reduce and expect ptr_RP = nullptr.
-        bool legacy_qh16 = (gqa_ratio == 32 && max_seqlen_q == 1);
+        // The legacy QH16 m32x1_n16x1 / m64x1_n16x1 kernels (gqa_ratio=32/64,
+        // decode qseqlen=1) write directly to output via ptr_RP when
+        // kv_split==1.  Passing nullptr causes GPU memory faults on gfx950.
+        // Other non-persistent kernels (v3, stage1) use split-reduce and
+        // expect ptr_RP = nullptr.
+        bool legacy_qh16 = ((gqa_ratio == 32 || gqa_ratio == 64) && max_seqlen_q == 1);
         args.out_16_nosplit = legacy_qh16 ? kv_split : 0;
         args.ptr_RP = legacy_qh16 ? output->data_ptr() : nullptr;
         args.ptr_STP = num_kv_splits_indptr->data_ptr();
@@ -337,11 +338,11 @@ void mla_decode_stage1_asm_fwd(
     } else if (gqa_ratio == 64){
         if (q_type == "bf16" && kv_type == "bf16"){
             if(!persistent){
-                if(max_seqlen_q == 1){
-                    config_max_seqlen_q = 1;
-                } else {
-                    config_max_seqlen_q = 0;
-                }
+                // Match the registered bf16/bf16 gqa64 decode kernel in
+                // mla_asm.csv (bf16,bf16,64,ps=0,qSeqLen=0 -> the #1730 m64x1
+                // QH16 .co). The legacy direct-write path (legacy_qh16 above)
+                // supplies ptr_RP=output for kv_split==1.
+                config_max_seqlen_q = 0;
                 sub_Q = 64;
             }
         } else if (q_type == "fp8" && kv_type == "fp8"){
